@@ -662,18 +662,17 @@ Exception: a project's regression harness (below) may declare its own evidence f
 
 ### Per Test Case (tester-driven)
 
-The tester passes the exact path for each step screenshot:
+The tester decides when to capture and passes the exact path. One screenshot can cover several steps; the number is the last step it covers:
 
 ```bash
-# Step 1
-playwright-cli screenshot --filename="{WorkspaceRoot}/evidence/TC-1/run-1/TC-1-1.png"
-
-# Step 2
+# Steps 1-2 (both results visible on one screen)
 playwright-cli screenshot --filename="{WorkspaceRoot}/evidence/TC-1/run-1/TC-1-2.png"
 
 # Step 3
 playwright-cli screenshot --filename="{WorkspaceRoot}/evidence/TC-1/run-1/TC-1-3.png"
 ```
+
+Never add labels or other elements to the page before a capture, and never edit the image afterwards.
 
 ### For Complex Flows (video)
 
