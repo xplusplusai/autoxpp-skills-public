@@ -3,11 +3,11 @@ name: autoxpp-sql-jit
 description: >-
   Acquire Just-In-Time read-only SQL credentials from VS2022's 'SQL Credentials
   for Dynamics 365 FinOps' dialog for the active online UDE environment. Auto-
-  launches VS2022 if not running (reuses autoxpp-build launcher scripts, same
+  launches VS2022 if not running (shared VS launcher scripts in autoxpp-common,
   3-attempt retry loop), drives the JIT dialog via PowerShell UIA,
   captures the connection string from clipboard, writes it to
   ~/.autoxpp/ude-configs.json → udeConfigs[].sqlCache. Credentials last
-  ~24h. Companion to scripts/sql.py which reads the cache and
+  ~24h. Companion to autoxpp-common/scripts/sql.py which reads the cache and
   runs queries via pyodbc. Use when a test case or investigation needs SQL
   access to internal tables / aggregates / joins that OData cannot express.
 ---
@@ -18,7 +18,7 @@ Automate the D365 F&O Just-In-Time SQL credential flow from VS2022. Saves the co
 
 ## Top rules (read before use)
 
-1. **READ-ONLY.** The JIT credentials grant the `Reader` SQL role only. `scripts/sql.py` additionally rejects any statement starting with `INSERT / UPDATE / DELETE / DROP / ALTER / CREATE / TRUNCATE / EXEC / MERGE` before issuing the query. Both layers must see `SELECT` / schema queries only. If a caller needs write access, the answer is OData (`odata.py`) or the UI — never this skill.
+1. **READ-ONLY.** The JIT credentials grant the `Reader` SQL role only. `autoxpp-common/scripts/sql.py` additionally rejects any statement starting with `INSERT / UPDATE / DELETE / DROP / ALTER / CREATE / TRUNCATE / EXEC / MERGE` before issuing the query. Both layers must see `SELECT` / schema queries only. If a caller needs write access, the answer is OData (`odata.py`) or the UI — never this skill.
 
 2. **TEST OR ANALYSIS ONLY.** Valid uses: test-case layer-3 assertions, investigation of bugs / behavior / data shape, schema exploration. NOT for: triggering dev-time side effects, ad-hoc data fixes, or anything a user could reasonably call a "change." Never invoke on production environments — JIT is dev/sandbox only.
 
@@ -30,7 +30,7 @@ D365 F&O cloud environments issue temporary read-only SQL credentials (JIT, ~24h
 
 ## When to use
 
-**Consumer contract (IMPORTANT): lazy-acquire only.** Other skills that need SQL must call `scripts/sql.py query ...` directly, NOT pre-invoke this skill as a pre-flight. This skill is invoked only when `sql.py` signals it needs fresh credentials:
+**Consumer contract (IMPORTANT): lazy-acquire only.** Other skills that need SQL must call `autoxpp-common/scripts/sql.py query ...` directly, NOT pre-invoke this skill as a pre-flight. This skill is invoked only when `sql.py` signals it needs fresh credentials:
 
 - `sql.py` exits 1 with error code `cache-missing` → invoke this skill.
 - `sql.py` exits 1 with error code `env-not-cached` → invoke this skill.
@@ -47,8 +47,8 @@ Invoke also when:
 
 Do NOT invoke:
 
-- **Eagerly before every SQL use.** The `scripts/sql.py` cache is checked per-query; letting it fail-then-refresh is cheaper than driving VS UI on every run.
-- For CRUD operations that OData supports — use `odata.py` per the OData-first rule (`autoxpp-tester/reference/domain-fo.md`).
+- **Eagerly before every SQL use.** The `autoxpp-common/scripts/sql.py` cache is checked per-query; letting it fail-then-refresh is cheaper than driving VS UI on every run.
+- For CRUD operations that OData supports — use OData first. Order of preference for reading F&O data: OData entity → read-only SQL (this skill + `sql.py`) → browser. SQL is for internal tables with no entity, aggregates, and joins OData cannot express.
 - On production environments — JIT is dev/sandbox only.
 - Repeatedly inside a single test run — credentials are cached and live ~24h.
 
@@ -93,9 +93,16 @@ Get-Process devenv -ErrorAction SilentlyContinue | Select-Object Id, MainWindowH
 - Process exists AND `MainWindowHandle -ne 0` AND `Responding = True` → skip to UIA sequence step 1 (Show VS2022).
 - Process missing, hung, or windowless → continue to P2 (Launch VS).
 
+### Script locations
+
+Every script this skill runs lives in `autoxpp-common/scripts/`.
+
+- **Skills installed locally** (public repo or source checkout): `{skills-root}` is the folder that holds the `autoxpp-*` skill folders, e.g. `~/.claude/skills`. Run `{skills-root}/autoxpp-common/scripts/<file>`.
+- **Served by the AutoXPP MCP server**: fetch `get_reference("autoxpp-common/scripts/<file>")` (always with the extension), save it to `~/.autoxpp/cache/scripts/<file>`, and run it from there.
+
 ### P2. Launch VS2022 (retry loop, max 3 attempts)
 
-**Reuse the build skill's launcher scripts** — do not duplicate logic. Build skill owns canonical VS launch and dialog dismissal.
+**Use the shared launcher scripts in `autoxpp-common/scripts/`** — do not duplicate logic. They are the same scripts `autoxpp-build` uses for VS launch and dialog dismissal. See "Script locations" above.
 
 ```
 for attempt in 1..3:
@@ -103,9 +110,9 @@ for attempt in 1..3:
   2. Start-Process devenv -Verb RunAs   (MUST use -Verb RunAs; plain launch fails silently under UIPI)
   3. Poll up to 120s for VS readiness: MainWindowHandle ≠ 0 AND Responding = True
   4. Click "Continue without code" via UIA:
-       powershell.exe -ExecutionPolicy Bypass -File "{skills-root}/autoxpp-build/scripts/continue_without_code.ps1"
+       powershell.exe -ExecutionPolicy Bypass -File "{skills-root}/autoxpp-common/scripts/continue_without_code.ps1"
   5. Dismiss SDK dialog (cold-start only, benign if absent):
-       powershell.exe -ExecutionPolicy Bypass -File "{skills-root}/autoxpp-build/scripts/dismiss_sdk_dialog.ps1"
+       powershell.exe -ExecutionPolicy Bypass -File "{skills-root}/autoxpp-common/scripts/dismiss_sdk_dialog.ps1"
   6. Verify menu bar is reachable via UIA (find a top-level MenuItem with Name="Tools").
      - If found → break loop, proceed to UIA sequence.
      - If not found within attempt's 120s window → kill VS, increment attempt.
@@ -168,7 +175,7 @@ $yes.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invok
 - *Phase "2. Select Solution"* — combobox named exactly `Select Solution:` + `Done` button. Expand, pick **Default**, click Done. The existing build skill script handles this phase cleanly:
 
 ```bash
-powershell.exe -ExecutionPolicy Bypass -File "{skills-root}/autoxpp-build/scripts/handle_solution_dialog.ps1"
+powershell.exe -ExecutionPolicy Bypass -File "{skills-root}/autoxpp-common/scripts/handle_solution_dialog.ps1"
 ```
 
 The dialog can arrive in phase 1 OR phase 2 depending on session state; detect by probing for the combobox (phase 2) vs the Login button (phase 1). If phase 1, click Login, wait ~3s for phase transition, then run the solution script.
@@ -177,8 +184,8 @@ UIA queries during the auth handshake can briefly time out with `HRESULT 0x80131
 
 **Done-button focus-click trap.** `InvokePattern.Invoke()` on the phase-2 Done button often fails with `"Unrecognized error"` (WPF quirk). Even `BoundingRectangle` + a single `mouse_event` click can be silently consumed as a focus event by Windows when VS doesn't have foreground focus. The reliable recipe, identical to the build skill's Done-click handling:
 
-1. Call `autoxpp-build/scripts/focus_maximize_vs.ps1` to bring VS forward.
-2. Call `autoxpp-build/scripts/handle_solution_dialog.ps1` which picks Default + `BoundingRectangle`-clicks Done.
+1. Call `autoxpp-common/scripts/focus_maximize_vs.ps1` to bring VS forward.
+2. Call `autoxpp-common/scripts/handle_solution_dialog.ps1` which picks Default + `BoundingRectangle`-clicks Done.
 3. If the dialog is STILL open after 5s, double-click the Done coordinate (first click activates window focus, second actually invokes the button).
 
 **Slow Dataverse session init.** After Done is clicked, the session-establishment step (Power Platform Explorer loads, JIT backend initializes) can take **60–150s** on a freshly-launched VS. Do NOT fail at 30s or 60s. Use a **180s timeout** on the JIT-dialog wait, polling every 3–5s.
@@ -256,7 +263,7 @@ foreach ($u in $config.udeConfigs) {
 [System.IO.File]::WriteAllText($path, ($cache | ConvertTo-Json -Depth 10), (New-Object System.Text.UTF8Encoding $false))
 ```
 
-Or — simpler — write the file, then strip the BOM post-hoc in the same script. The `scripts/sql.py` uses stdlib `json`, which requires clean UTF-8.
+Or — simpler — write the file, then strip the BOM post-hoc in the same script. The `autoxpp-common/scripts/sql.py` uses stdlib `json`, which requires clean UTF-8.
 
 Write to `~/.autoxpp/ude-configs.json` — update the matching env's `sqlCache` field (merge, never overwrite the whole file):
 
@@ -311,7 +318,7 @@ Database:     <db-name>
 Role:         Reader
 Expires:      <ISO-8601 local> (approximately 24h)
 Cache:        ~/.autoxpp/ude-configs.json → sqlCache
-Next:         python scripts/sql.py query --env <env-name> --sql "..."
+Next:         python autoxpp-common/scripts/sql.py query --env <env-name> --sql "..."
 ```
 
 The connection string, user, and password are NEVER printed to stdout or logs. Only the server + database + expiry are reported.
@@ -352,10 +359,10 @@ Never written to the skills repo — credentials are per-user, per-machine, and 
 
 ## Relationship to other skills
 
-- **`scripts/sql.py`** — reads the cache file this skill writes. Runs SQL queries against the cached connection. Refuses to run if credentials are missing or expired and instructs the caller to invoke this skill.
-- **`autoxpp-build`** — this skill reuses three launcher scripts from `autoxpp-build/scripts/` (`focus_maximize_vs.ps1`, `continue_without_code.ps1`, `dismiss_sdk_dialog.ps1`) rather than duplicating VS-launch logic. Build skill is the canonical owner of VS startup; changes there propagate automatically.
+- **`autoxpp-common/scripts/sql.py`** — reads the cache file this skill writes. Runs SQL queries against the cached connection. Refuses to run if credentials are missing or expired and instructs the caller to invoke this skill.
+- **`autoxpp-common`** — shared free layer (no SKILL.md). Holds the VS launcher scripts this skill runs (`focus_maximize_vs.ps1`, `continue_without_code.ps1`, `dismiss_sdk_dialog.ps1`, `handle_solution_dialog.ps1`) and `sql.py`. `autoxpp-build` uses the same launcher scripts, so a fix there reaches both skills.
 - **`autoxpp-ude-switch`** — prerequisite if VS has never connected to the target env. This skill does NOT drive the UDE-connection flow (5–15 min metadata download is out of scope); it fails clearly when the `SQL Credentials…` menu item is absent and points the user at `/autoxpp-ude-switch`.
-- **`autoxpp-tester`** — primary consumer for layer-3 assertions on internal tables. See the SQL decision tree in `autoxpp-tester/reference/domain-fo.md`.
+- **`autoxpp-tester`** (AutoXPP Professional) — primary consumer for layer-3 assertions on internal tables. Not required to run this skill.
 
 ## Notes
 
