@@ -97,8 +97,7 @@ Get-Process devenv -ErrorAction SilentlyContinue | Select-Object Id, MainWindowH
 
 Every script this skill runs lives in `autoxpp-common/scripts/`.
 
-- **Skills installed locally** (public repo or source checkout): `{skills-root}` is the folder that holds the `autoxpp-*` skill folders, e.g. `~/.claude/skills`. Run `{skills-root}/autoxpp-common/scripts/<file>`.
-- **Served by the AutoXPP MCP server**: fetch `get_reference("autoxpp-common/scripts/<file>")` (always with the extension), save it to `~/.autoxpp/cache/scripts/<file>`, and run it from there.
+- `{skills-root}` is the folder that holds the `autoxpp-*` skill folders, e.g. `~/.claude/skills`. Run `{skills-root}/autoxpp-common/scripts/<file>`.
 
 ### P2. Launch VS2022 (retry loop, max 3 attempts)
 

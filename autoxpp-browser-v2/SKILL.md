@@ -732,18 +732,18 @@ This skill uses the **Dual Reference Architecture** defined in the skills-repo `
 | Key | Value |
 |:----|:------|
 | **skill-key** | `browser-ref` |
-| **Skill-level reference** | `{SkillDir}/reference/{site-key}.md` — generic D365 browser patterns (any project) |
+| **Skill-level reference** | `{skill-dir}/reference/{site-key}.md` — generic D365 browser patterns (any project) |
 | **Project-level reference** | `{ProjectMemoryDir}/browser-ref/{site-key}.md` — project-specific patterns (this client) |
 
 `{ProjectMemoryDir}` = the user's Claude project memory directory (e.g., `~/.claude/projects/<hash>/memory/`)
-`{SkillDir}` = `autoxpp-browser-v2/`
+`{skill-dir}` = `autoxpp-browser-v2/`
 
 ### On Session Start
 
 ```
 1. Load skill-level reference (if exists):
-   Read {SkillDir}/reference/{site-key}.md
-   (May not exist in plugin mode — skip without error)
+   Read {skill-dir}/reference/{site-key}.md
+   (May not exist — skip without error)
 
 2. Load project-level reference (if exists):
    Read {ProjectMemoryDir}/browser-ref/{site-key}.md
@@ -751,16 +751,16 @@ This skill uses the **Dual Reference Architecture** defined in the skills-repo `
 3. Both provide context. Project-level entries take precedence on conflicts.
 ```
 
-### Save routing (maintainer vs plugin mode)
+### Save routing
 
 ```
-IF {SkillDir}/reference/ exists AND is writable (maintainer mode):
-  Generic learning    → {SkillDir}/reference/{site-key}.md (skill-level)
+IF {skill-dir}/reference/ exists AND is writable:
+  Generic learning    → {skill-dir}/reference/{site-key}.md (skill-level)
   Project-specific    → {ProjectMemoryDir}/browser-ref/{site-key}.md (project-level)
 
-IF {SkillDir}/reference/ missing OR read-only (plugin mode):
+IF {skill-dir}/reference/ missing OR read-only:
   ALL learnings       → {ProjectMemoryDir}/browser-ref/{site-key}.md (project-level)
-  NEVER create folders or files inside {SkillDir}/
+  NEVER create folders or files inside {skill-dir}/
 ```
 
 ### During Session — Propose Immediately
