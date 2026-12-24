@@ -19,6 +19,7 @@ The public sync job (`.github/workflows/sync-downstream.yml`, job `push-public-s
 | `scripts/dismiss_sdk_dialog.ps1` | build, sql-jit | Dismiss the cold-start "Please install Modeling SDK" dialog. |
 | `scripts/handle_solution_dialog.ps1` | sql-jit | Pick the Default solution and click Done in the Power Platform "Select Solution" dialog. |
 | `scripts/sql.py` | sql-jit, tester, dev-v2, fo-investigate, test-data-seeder | Read-only D365 F&O SQL CLI (`query`, `status`). Reads JIT credentials from `~/.autoxpp/ude-configs.json` → `udeConfigs[].sqlCache`, written by `/autoxpp-sql-jit`. Rejects write statements. Needs `pyodbc` (or `pymssql`). |
+| `scripts/signin.py` | browser-v2, tester, test-data-seeder | Signs in on the Microsoft login page of the open `playwright-cli` browser. Reads the account from `~/.autoxpp/ude-configs.json` → `udeConfigs[].login`. The password never appears in a command, in output or in a file. Prints one line: `SIGNED_IN`, `ALREADY_SIGNED_IN` or `FAILED: <reason>`. stdlib only. |
 
 ## How a skill finds these files
 

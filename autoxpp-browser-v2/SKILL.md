@@ -446,95 +446,40 @@ if (\$browsers) {
 3. **THEN** tell the user: "Browser is open — please log in."
 4. **NEVER** tell the user to log in without first showing them the browser.
 
-### Auto-Login with Browser Saved Credentials
+### Auto-Login
 
-When using `--persistent` profile, the browser accumulates saved credentials across sessions.
-The browser may auto-populate email and password fields on login pages.
+**Microsoft login page (F&O, Dataverse, Power Apps): use the sign-in script.** Open the target URL; when the tab shows the Microsoft login page, run:
 
-**Auto-login is allowed when BOTH conditions are met:**
-
-1. **Known test account**: The user email is found in `ude-configs.json`
-   (lookup order: environment-specific `login.adminUser` or `login.testUser`,
-   then `defaults.msAccount`)
-2. **Credentials auto-filled**: The `--persistent` browser profile has auto-populated
-   the email and/or password fields (visible as non-empty fields in the snapshot)
-
-If both conditions are met → **click Sign In immediately, do NOT ask the user.**
-If either condition is NOT met → bring browser to foreground and ask user to log in manually.
-
-**Generic auto-login flow (works for any site):**
-
-```
-1. Detect login page:
-   → URL contains "login", "signin", "auth" or similar
-   → Snapshot shows login form (email/password fields, sign-in button)
-
-2. Look up test account from ude-configs.json:
-   → Read C:\Users\{username}\.autoxpp\ude-configs.json
-   → Match target URL to a udeConfigs[] entry by foUrl or dataverseUrl
-   → Check login.adminUser first, then login.testUser
-   → If both are placeholder ("<REPLACE...>") or empty, fall back to defaults.msAccount
-   → If NO email found at any level:
-     ⚠ WARNING: "No test account configured in ude-configs.json for {target-url}.
-       Add login.adminUser or login.testUser to the environment entry,
-       or set defaults.msAccount."
-     → Skip auto-login, bring browser to foreground, ask user manually
-
-3. Check if credentials are auto-filled by browser:
-   → Take snapshot of login page
-   → Check email field: does it have a value? (may match saved test email)
-   → Check password field: is it non-empty? (shown as dots/masked in UI)
-   → Password textbox will NOT show the value in snapshot (security)
-   → DO NOT attempt to read or fill passwords
-
-4. If BOTH conditions met (known email + auto-filled credentials):
-   → Click "Sign In" / "Log In" / "Submit" button
-   → Wait 5-10s, take snapshot
-   → If URL changed away from login page → success
-   → If still on login page → auto-login failed, fall back to manual
-
-5. If only email is known but password NOT auto-filled:
-   → Click/focus the password field (textbox "Password" or similar)
-   → Wait 1-2 seconds for Chrome's credential manager dropdown to appear
-   → The dropdown is NATIVE BROWSER UI — it will NOT appear in playwright
-     snapshots. You cannot see or click it via DOM interaction.
-   → Send keyboard: ArrowDown then Enter to select the first saved credential
-     (this works even though the dropdown is invisible in snapshots)
-   → Wait 1 second, take snapshot to check if password field now shows dots
-   → If password field is filled → click "Sign in" button
-   → If password field is STILL empty after keyboard attempt:
-     a. Fill email field with saved test email (if empty)
-     b. Bring browser to foreground
-     c. Ask user: "Email pre-filled. Please enter password and click Sign In."
-
-6. Handle post-login prompts ("Stay signed in?", "Remember device?"):
-   → Click "Yes" / accept
-
-7. After successful login → save auth state immediately
+```bash
+python "{skills-root}/autoxpp-common/scripts/signin.py" --role admin
 ```
 
-**Microsoft/Azure AD specific flow:**
+`{skills-root}` is the folder that holds the `autoxpp-*` skill folders. Use `--role test` for the non-admin test account, `--env <name>` for an environment other than the active one, and `--session <name>` for a named browser session. Run it from the folder in which the browser was opened. The script reads the account from `ude-configs.json`, handles the account, password and "Stay signed in?" pages, and prints one line.
 
+| Output | Action |
+|--------|--------|
+| `SIGNED_IN ...` | Continue. Wait for the page to load before the first snapshot |
+| `ALREADY_SIGNED_IN ...` | No login page was shown. Check the user badge if the account matters |
+| `FAILED: account-not-configured` or `config-missing` | Use the saved sign-in below |
+| `FAILED: not-on-login-page` | Check the tab: open the target URL again, wait for the login page, run the script once more |
+| Any other `FAILED: ...` | Do not repeat it more than once, so that the account is not locked. Interactive: bring the browser to the foreground and ask the user to sign in. Autonomous: report the sign-in as blocked, with this line |
+
+**Saved sign-in (no account in the config, or another login page).** The `--persistent` profile may fill the fields itself. Do not take a snapshot of the page; ask only whether the field has a value:
+
+```bash
+playwright-cli eval "!!(document.querySelector('input[type=password]')||{}).value"
 ```
-1. URL contains "login.microsoftonline.com"
-2. Email page → fill/verify email → click "Next"
-3. Password page:
-   a. Check if password field already shows dots (auto-filled) → click "Sign in"
-   b. If password field is empty → click the password field to focus it
-   c. Wait 1-2s, then send ArrowDown + Enter (selects first saved credential
-      from Chrome's native dropdown — invisible in snapshots)
-   d. Wait 1s, check if password field now has dots → click "Sign in"
-   e. If still empty → bring browser to foreground, ask user for password
-4. "Stay signed in?" → click "Yes"
-```
+
+- `true` → click "Sign in".
+- `false` → click the password field, wait 1-2 seconds, press ArrowDown and then Enter. This selects the first saved credential in Chrome's own list, which no snapshot shows. Ask again; if it is `true`, click "Sign in".
+- Still `false` → interactive: bring the browser to the foreground and ask the user to sign in. Autonomous: report the sign-in as blocked.
+- "Stay signed in?" → click "Yes".
 
 **Key rules:**
-- **NEVER store, log, or attempt to read passwords** — only the browser's
-  credential manager handles passwords
-- Always use `--persistent` to enable browser credential saving
-- Auto-login requires BOTH known account (from ude-configs.json) AND auto-filled credentials
-- If auto-login fails (wrong password, MFA required, no saved credentials),
-  bring browser to foreground and ask user to log in manually
+- **NEVER type a password yourself.** Not with `fill`, `type`, `eval` or `run-code`, not in a script you write, and not as a fallback when `signin.py` fails. Every command you write is stored in the session transcript.
+- **NEVER take a `snapshot` or read `.value` while a password field is filled.** The snapshot shows the password in clear text and saves it in `.playwright-cli/`.
+- **NEVER print `ude-configs.json`** (`cat`, `Get-Content`, Read of the whole file). Read the one field you need, for example `.foUrl` or `.login.adminUser`.
+- Always use `--persistent`, so that a sign-in lasts as long as possible.
 - Test account email is read from `ude-configs.json` (single source of truth) — do NOT
   duplicate it in browser-ref files or project memory
 
