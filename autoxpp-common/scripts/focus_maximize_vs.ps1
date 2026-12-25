@@ -1,7 +1,7 @@
 param(
     [string]$Target = "VS",  # "VS" to show/maximize VS
     [switch]$Restore,         # Restore invisible VS window (SW_RESTORE then SW_MAXIMIZE)
-    [switch]$Hide             # DEPRECATED — does nothing. Kept for backward compatibility.
+    [switch]$Hide             # DEPRECATED - does nothing. Kept for backward compatibility.
 )
 
 Add-Type -TypeDefinition @"
@@ -33,7 +33,7 @@ if (-not $p) {
 }
 
 if ($Hide) {
-    # DEPRECATED: Minimizing VS is banned — causes invisible window issues.
+    # DEPRECATED: Minimizing VS is banned - causes invisible window issues.
     # This flag is kept only for backward compatibility. It now does nothing.
     Write-Host "VS_HIDE_DEPRECATED"
     Write-Host "Minimize is banned. VS stays visible."

@@ -19,7 +19,7 @@ description: >
 
 1. **Show VS / return-to-terminal discipline** (revised): **NEVER minimize VS** — minimizing leaves the user unable to restore the window. Bring VS to the foreground only for the brief moment UIA needs focus (`Show-Vs`), then **raise the agent's own terminal back over it** (`Bring-SelfToFront`; the legacy `Minimize-Vs` is now an alias for it and no longer minimizes). VS stays open behind the terminal. Before every VS-touching action: print "Showing VS to [action]", act, bring self to front, print result.
 
-> **0. User authority overrides skill rules.** When the user explicitly confirms a step is done, says "skip this step", or provides guidance to continue — the agent MUST comply. Skill rules exist to prevent the *agent* from making unsupervised mistakes, not to override the *human*. The user owns the session and can always override any step gate, retry policy, or validation check. Never reject a direct user instruction by citing skill rules. Example: if `ensure_skip_discovery.md` fails but the user says "I confirm Skip Discovery is checked, continue" — proceed immediately to the next step.
+> **0. User authority overrides skill rules.** When the user explicitly confirms a step is done, says "skip this step", or provides guidance to continue — the agent MUST comply. Skill rules exist to prevent the *agent* from making unsupervised mistakes, not to override the *human*. The user owns the session and can always override any step gate, retry policy, or validation check. Never reject a direct user instruction by citing skill rules. Example: if `ensure_skip_discovery.ps1` fails but the user says "I confirm Skip Discovery is checked, continue" — proceed immediately to the next step.
 
 > **0b. Patience-first for VS menu/UI loading.** VS2022 menu loading time is highly variable — especially after config switches, extension reloads, or Dataverse reconnects. It can take 5–10+ minutes in real-world use. **The decision to give up waiting MUST come from the user, never from the agent.** Scripts use long time-based retries (10 min default) with verbose progress messages. When the orchestrator sees a timeout, it MUST NOT treat it as a terminal failure — instead, inform the user ("VS menus still loading after Xm, still retrying...") and keep polling. Only stop when the user explicitly cancels.
 2. **Never skip Phase C retargeting.** VS auto-generates the new XPP config JSON with `ModelStoreFolder` defaulting to whichever path it last saw. Without retargeting, multiple UDEs share one custom metadata folder and builds pick up the wrong customer's code.
@@ -27,9 +27,9 @@ description: >
 
 4. **UIA Retry Before Escalate.** The most common cause of a single UIA failure is human mouse interference, not a broken VS state. When a UIA action fails (menu didn't open, button not found, click had no effect): wait 8 seconds, retry the same action (up to 6 attempts total). Only on 6th consecutive failure: take a screenshot, diagnose, consider recovery. NEVER restart VS, kill processes, or reconnect on first UIA failure.
 
-5. **"Skip Discovery" must be ON — the whole flow depends on it.** `Tools → Options → Power Platform Tools → General → ☑ Skip Discovery when connecting to Dataverse`. With it ON, VS shows the **"Enter environment instance url"** popup that `handle_url_popup.md` fills. With it OFF, that popup never appears and the switch cannot target a specific environment. Verify it is checked before connecting (the `ensure_skip_discovery.md` pre-flight enforces this).
+5. **"Skip Discovery" must be ON — the whole flow depends on it.** `Tools → Options → Power Platform Tools → General → ☑ Skip Discovery when connecting to Dataverse`. With it ON, VS shows the **"Enter environment instance url"** popup that `handle_url_popup.ps1` fills. With it OFF, that popup never appears and the switch cannot target a specific environment. Verify it is checked before connecting (the `ensure_skip_discovery.ps1` pre-flight enforces this).
 
-6. **Always start from a fresh VS session — never reuse an open VS.** If VS already has a Dataverse connection it auto-reconnects and **skips** the instance-URL popup, silently keeping the old environment. So if `devenv` is already running, `switch_ude.md` exits **2**; the orchestrator must get the user's **explicit approval** (this skill is interactive, not autonomous, and unsaved VS work can be lost), then re-run with **`-CloseExisting`**, which closes VS and launches fresh.
+6. **Always start from a fresh VS session — never reuse an open VS.** If VS already has a Dataverse connection it auto-reconnects and **skips** the instance-URL popup, silently keeping the old environment. So if `devenv` is already running, `switch_ude.ps1` exits **2**; the orchestrator must get the user's **explicit approval** (this skill is interactive, not autonomous, and unsaved VS work can be lost), then re-run with **`-CloseExisting`**, which closes VS and launches fresh.
 
 ---
 
@@ -57,9 +57,9 @@ Switches Visual Studio 2022 UDE from one online D365 F&O environment to another,
 /autoxpp-ude-switch --scan-residuals --delete → scan + delete stale residuals (after user approval)
 ```
 
-**Drift check (`scripts/check_ude_drift.md`):** Emits ONE parseable verdict line comparing the UDE VS 2022 last loaded (newest `XPPConfig\{name}___{ver}.json` — no UI automation) against `ude-configs.json → activeEnv`. Verdicts: `IN_SYNC`, `DRIFT`, `VS_UNKNOWN`, `NO_VS_CONFIG`, `NO_CONFIG`. Run by session-start and lifecycle pre-flight to catch a manual VS switch that left `activeEnv` stale (see CLAUDE.md "UDE Drift Check"). Reconcile via `<name> --manual-confirm` (VS→config) or `<activeEnv>` full switch (config→VS).
+**Drift check (`scripts/check_ude_drift.ps1`):** Emits ONE parseable verdict line comparing the UDE VS 2022 last loaded (newest `XPPConfig\{name}___{ver}.json` — no UI automation) against `ude-configs.json → activeEnv`. Verdicts: `IN_SYNC`, `DRIFT`, `VS_UNKNOWN`, `NO_VS_CONFIG`, `NO_CONFIG`. Run by session-start and lifecycle pre-flight to catch a manual VS switch that left `activeEnv` stale (see CLAUDE.md "UDE Drift Check"). Reconcile via `<name> --manual-confirm` (VS→config) or `<activeEnv>` full switch (config→VS).
 
-**Residual scan (`scripts/scan_residuals.md`):** Scans `RuntimeSymLinks`, `XPPConfig`, and version directories (`10.0.*`) under `%LOCALAPPDATA%\Microsoft\Dynamics365\` for stale files not referenced by any `ude-configs.json` entry. Reports structured `RESIDUAL:` lines and a `RESIDUAL_SUMMARY:` count. Never auto-deletes — the AI presents the report and asks the user; on approval, re-runs with `-Delete`. **Automatic trigger:** `switch_ude.md` runs the scan (report-only) after a version change cleanup in Phase C step 10. The AI reads `RESIDUAL_SUMMARY` from the switch output and, if `total > 0`, prompts: "N stale residuals found from previous versions. Delete them?" On yes, runs `--scan-residuals --delete`. **Manual trigger:** `/autoxpp-ude-switch --scan-residuals` anytime.
+**Residual scan (`scripts/scan_residuals.ps1`):** Scans `RuntimeSymLinks`, `XPPConfig`, and version directories (`10.0.*`) under `%LOCALAPPDATA%\Microsoft\Dynamics365\` for stale files not referenced by any `ude-configs.json` entry. Reports structured `RESIDUAL:` lines and a `RESIDUAL_SUMMARY:` count. Never auto-deletes — the AI presents the report and asks the user; on approval, re-runs with `-Delete`. **Automatic trigger:** `switch_ude.ps1` runs the scan (report-only) after a version change cleanup in Phase C step 10. The AI reads `RESIDUAL_SUMMARY` from the switch output and, if `total > 0`, prompts: "N stale residuals found from previous versions. Delete them?" On yes, runs `--scan-residuals --delete`. **Manual trigger:** `/autoxpp-ude-switch --scan-residuals` anytime.
 
 ## Prerequisites (one-time per machine, NOT automated)
 
@@ -67,7 +67,7 @@ Switches Visual Studio 2022 UDE from one online D365 F&O environment to another,
 
 1. Visual Studio 2022 installed (Professional or Enterprise)
 2. Power Platform Tools for VS 2022 extension installed
-3. `Tools → Options → Power Platform Tools → Skip Discovery when connecting to Dataverse` checked (auto-enforced by `ensure_skip_discovery.md` if unchecked)
+3. `Tools → Options → Power Platform Tools → Skip Discovery when connecting to Dataverse` checked (auto-enforced by `ensure_skip_discovery.ps1` if unchecked)
 4. At least one UDE reachable and user has access
 5. Windows account signed into the tenant (WAM handles auth transparently)
 
@@ -84,24 +84,26 @@ Minimum required per UDE: `name`, `dataverseUrl`, `customMetadataFolder`. Everyt
 ## Scripts
 
 All scripts live in `scripts/` and follow the established autoxpp-* pattern:
-- PowerShell (`.md`) for UIA and filesystem work on Windows
+- PowerShell (`.ps1`) for UIA and filesystem work on Windows
 - UTF-8 output
-- Structured logging via `Write-UdeLog` in `config_helpers.md`
+- Structured logging via `Write-UdeLog` in `config_helpers.ps1`
 - Emit tagged status lines (`UDE_SWITCH_OK`, `UDE_SWITCH_FAIL`, etc.) for the main channel
 
-**Use existing scripts only.** The agent MUST invoke the scripts listed below by their file path — never generate new PowerShell scripts inline or write ad-hoc `.md` files to disk. Every UDE operation is already covered by the script inventory. If a script doesn't exist for the operation, that operation is out of scope for this skill.
+**All scripts in one folder.** The scripts call each other. Before `switch_ude.ps1` runs, every script in the inventory below must be in the same folder; the entry script alone fails.
+
+**Use existing scripts only.** The agent MUST invoke the scripts listed below by their file path — never generate new PowerShell scripts inline or write ad-hoc `.ps1` files to disk. Every UDE operation is already covered by the script inventory. If a script doesn't exist for the operation, that operation is out of scope for this skill.
 
 ### Entry point
 
 ```powershell
-pwsh "scripts/switch_ude.md" -Name "<env-name>"
-pwsh "scripts/switch_ude.md" -Name "<env-name>" -CloseExisting   # caller-approved: close an already-open VS, then switch
-pwsh "scripts/switch_ude.md" -Name "<env-name>" -DownloadPolicy always|ask|skip|skip-if-cached
-pwsh "scripts/switch_ude.md" -Current
-pwsh "scripts/switch_ude.md" -List
-pwsh "scripts/switch_ude.md" -Add
-pwsh "scripts/switch_ude.md" -ScanResiduals            # report stale residuals
-pwsh "scripts/switch_ude.md" -ScanResiduals -Delete    # remove stale residuals (user-approved)
+pwsh "scripts/switch_ude.ps1" -Name "<env-name>"
+pwsh "scripts/switch_ude.ps1" -Name "<env-name>" -CloseExisting   # caller-approved: close an already-open VS, then switch
+pwsh "scripts/switch_ude.ps1" -Name "<env-name>" -DownloadPolicy always|ask|skip|skip-if-cached
+pwsh "scripts/switch_ude.ps1" -Current
+pwsh "scripts/switch_ude.ps1" -List
+pwsh "scripts/switch_ude.ps1" -Add
+pwsh "scripts/switch_ude.ps1" -ScanResiduals            # report stale residuals
+pwsh "scripts/switch_ude.ps1" -ScanResiduals -Delete    # remove stale residuals (user-approved)
 ```
 
 **`-CloseExisting` (skill option `--close-existing`):** by default, if VS2022 is already open the switch stops with **exit 2** so the orchestrator can get the user's approval (closing VS can lose unsaved work). Pass `-CloseExisting` when closing has already been approved — it closes the open session and starts fresh without the exit-2 round-trip. Use it for automation; omit it for interactive safety.
@@ -110,30 +112,30 @@ pwsh "scripts/switch_ude.md" -ScanResiduals -Delete    # remove stale residuals 
 
 | Script | Purpose |
 |---|---|
-| `switch_ude.md` | Main orchestrator (Phase A/B/C) |
-| `uia_helpers.md` | Shared UIA primitives (dot-sourced by all dialog handlers) |
-| `config_helpers.md` | Load/save shared `ude-configs.json` (stamps schemaVersion 3, BOM-less) + resolve a UDE entry (dot-sourced) |
-| `list_udes.md` | Print configured UDE list with last-used info |
-| `show_current_ude.md` | Detect active UDE from XPPConfig folder + `lastUsed` |
-| `add_ude.md` | Interactive add flow (prompts, writes JSON) |
-| `launch_vs.md` | Start VS 2022 if not running; wait for main window |
-| `dismiss_start_window.md` | Dismiss VS Start Window + undocumented modal dialogs so menu bar is usable |
-| `ensure_skip_discovery.md` | Verify Tools → Options → Power Platform Tools → "Skip Discovery" is checked |
-| `close_open_solution.md` | UIA: File → Close Solution (if any open) |
-| `open_connect_dataverse_menu.md` | UIA: Tools → Connect to online Dataverse |
-| `handle_reconnect_dialog.md` | UIA: click No on "Reconnect to Dataverse" |
-| `handle_login_dialog.md` | UIA: click Login on Power Platform Tools Login |
-| `handle_url_popup.md` | UIA: type `dataverseUrl` + click OK |
-| `wait_for_validation.md` | UIA: poll for Validating / Loading states |
-| `handle_select_solution.md` | UIA: pick `solutionName` + click Done |
-| `handle_download_prompt.md` | UIA: read version, decide Yes/No, click |
-| `wait_for_vs_exit.md` | Poll VS process until it exits (after client assets download) or timeout |
-| `retarget_xpp_config.md` | Overwrite `ModelStoreFolder`/`DebugSourceFolder` in new XPP JSON |
-| `select_current_xpp_config.md` | UIA: Extensions → Dynamics 365 → Configure Metadata, set target config as Current |
-| `snapshot_xppconfig.md` | Baseline snapshot of `XPPConfig\` folder |
-| `diff_xppconfig.md` | Identify newly created JSON file after switch |
-| `cleanup_old_version.md` | Detach old XRef DB, delete old XPP subfolder + config JSON + RSL folder (explicit names, called during version change) |
-| `scan_residuals.md` | Scan RuntimeSymLinks, XPPConfig, version dirs for stale residuals across all configs. Report-only default; `-Delete` removes |
+| `switch_ude.ps1` | Main orchestrator (Phase A/B/C) |
+| `uia_helpers.ps1` | Shared UIA primitives (dot-sourced by all dialog handlers) |
+| `config_helpers.ps1` | Load/save shared `ude-configs.json` (stamps schemaVersion 3, BOM-less) + resolve a UDE entry (dot-sourced) |
+| `list_udes.ps1` | Print configured UDE list with last-used info |
+| `show_current_ude.ps1` | Detect active UDE from XPPConfig folder + `lastUsed` |
+| `add_ude.ps1` | Interactive add flow (prompts, writes JSON) |
+| `launch_vs.ps1` | Start VS 2022 if not running; wait for main window |
+| `dismiss_start_window.ps1` | Dismiss VS Start Window + undocumented modal dialogs so menu bar is usable |
+| `ensure_skip_discovery.ps1` | Verify Tools → Options → Power Platform Tools → "Skip Discovery" is checked |
+| `close_open_solution.ps1` | UIA: File → Close Solution (if any open) |
+| `open_connect_dataverse_menu.ps1` | UIA: Tools → Connect to online Dataverse |
+| `handle_reconnect_dialog.ps1` | UIA: click No on "Reconnect to Dataverse" |
+| `handle_login_dialog.ps1` | UIA: click Login on Power Platform Tools Login |
+| `handle_url_popup.ps1` | UIA: type `dataverseUrl` + click OK |
+| `wait_for_validation.ps1` | UIA: poll for Validating / Loading states |
+| `handle_select_solution.ps1` | UIA: pick `solutionName` + click Done |
+| `handle_download_prompt.ps1` | UIA: read version, decide Yes/No, click |
+| `wait_for_vs_exit.ps1` | Poll VS process until it exits (after client assets download) or timeout |
+| `retarget_xpp_config.ps1` | Overwrite `ModelStoreFolder`/`DebugSourceFolder` in new XPP JSON |
+| `select_current_xpp_config.ps1` | UIA: Extensions → Dynamics 365 → Configure Metadata, set target config as Current |
+| `snapshot_xppconfig.ps1` | Baseline snapshot of `XPPConfig\` folder |
+| `diff_xppconfig.ps1` | Identify newly created JSON file after switch |
+| `cleanup_old_version.ps1` | Detach old XRef DB, delete old XPP subfolder + config JSON + RSL folder (explicit names, called during version change) |
+| `scan_residuals.ps1` | Scan RuntimeSymLinks, XPPConfig, version dirs for stale residuals across all configs. Report-only default; `-Delete` removes |
 
 ## Flow summary (happy path)
 
@@ -145,36 +147,36 @@ Phase A — pre-flight (disk only)
 
 Phase B — VS interaction (UIA)
  4. Handle existing VS: reuse fresh PID sentinel, or exit 2 for approval / close with -CloseExisting
- 5. Launch VS (launch_vs.md) — wait for MainWindowHandle
- 6. Dismiss Start Window + undocumented modal dialogs (dismiss_start_window.md)
- 7. Ensure "Skip Discovery" is ON (ensure_skip_discovery.md — Tools > Options)
- 8. Close any open solution (close_open_solution.md)
- 9. Tools → Connect to online Dataverse (open_connect_dataverse_menu.md)
-10. Click No on Reconnect dialog (handle_reconnect_dialog.md)
-11. Click Login on Power Platform Tools Login dialog (handle_login_dialog.md)
-12. Type dataverseUrl + OK on URL popup (handle_url_popup.md)
-13. Wait for Dataverse validation + workflow loading (wait_for_validation.md)
-14. Select solutionName on "Select Solution" dialog, click Done (handle_select_solution.md)
-15. On "Client assets download" prompt (handle_download_prompt.md):
+ 5. Launch VS (launch_vs.ps1) — wait for MainWindowHandle
+ 6. Dismiss Start Window + undocumented modal dialogs (dismiss_start_window.ps1)
+ 7. Ensure "Skip Discovery" is ON (ensure_skip_discovery.ps1 — Tools > Options)
+ 8. Close any open solution (close_open_solution.ps1)
+ 9. Tools → Connect to online Dataverse (open_connect_dataverse_menu.ps1)
+10. Click No on Reconnect dialog (handle_reconnect_dialog.ps1)
+11. Click Login on Power Platform Tools Login dialog (handle_login_dialog.ps1)
+12. Type dataverseUrl + OK on URL popup (handle_url_popup.ps1)
+13. Wait for Dataverse validation + workflow loading (wait_for_validation.ps1)
+14. Select solutionName on "Select Solution" dialog, click Done (handle_select_solution.ps1)
+15. On "Client assets download" prompt (handle_download_prompt.ps1):
     - if version cached AND policy != "always" → click No
     - else → click Yes, monitor progress
-16. If download triggered → wait for VS exit (wait_for_vs_exit.md) → relaunch if exited
+16. If download triggered → wait for VS exit (wait_for_vs_exit.ps1) → relaunch if exited
 
 Phase C — post-switch config lifecycle (one config per UDE, schemaVersion 4)
-17. Diff XPPConfig + RuntimeSymLinks to detect VS-created artifacts (diff_xppconfig.md)
+17. Diff XPPConfig + RuntimeSymLinks to detect VS-created artifacts (diff_xppconfig.ps1)
     → emits: XPP_JSON, VS_ORG_NAME, XREF_DB_NAME, NEW_RSL_FOLDER, NEW_XPP_SUBFOLDER
 18. Decide: first-time connect / same-version reconnect / version change
 19. Create/update owned {name}___{version}.json (copy from VS-generated, cosmetic rename)
-20. Retarget ModelStoreFolder + DebugSourceFolder + RuntimePackagesDirectory (retarget_xpp_config.md)
+20. Retarget ModelStoreFolder + DebugSourceFolder + RuntimePackagesDirectory (retarget_xpp_config.ps1)
 21. Delete VS-generated config JSON (replaced by owned copy)
 22. Delete VS-generated duplicate RuntimeSymLinks folders (keep tracked one)
-23. On version change: cleanup old artifacts (cleanup_old_version.md)
+23. On version change: cleanup old artifacts (cleanup_old_version.ps1)
     → detach old XRef DB, delete old XPPConfig subfolder + config JSON
-    → scan for broader stale residuals across all configs (scan_residuals.md, report-only)
+    → scan for broader stale residuals across all configs (scan_residuals.ps1, report-only)
     → update standardCodebasePath to new platform version
 24. Update tracked fields in ude-configs.json (xppConfigFile, xppConfigSubfolder,
     runtimeSymLinkFolder, xrefDbName, vsOrgName)
-25. Set owned config as Current via VS UI (select_current_xpp_config.md)
+25. Set owned config as Current via VS UI (select_current_xpp_config.ps1)
 26. Verify: exactly one config exists for this UDE name
 27. Update lastUsed + lastKnownVersion in ude-configs.json
 28. Report UDE_SWITCH_OK
@@ -190,7 +192,7 @@ Common failures:
 
 ## Failure Recovery Rules (for the AI orchestrator)
 
-When `switch_ude.md` exits non-zero, the AI MUST follow these rules — NOT improvise workarounds.
+When `switch_ude.ps1` exits non-zero, the AI MUST follow these rules — NOT improvise workarounds.
 
 ### Rule F-1: NEVER go off-script
 
@@ -198,7 +200,7 @@ Do NOT manually invoke UIA, DTE COM, keybd_event, registry writes, or any ad-hoc
 
 ### Rule F-2: Phase C is gated on Phase B completion
 
-If `switch_ude.md` exits 1, do NOT manually run Phase C scripts (`diff_xppconfig.md`, `retarget_xpp_config.md`, `select_current_xpp_config.md`). Phase C assumes Phase B completed successfully. Running Phase C after a partial Phase B can leave VS in a corrupt state (frozen, metadata errors).
+If `switch_ude.ps1` exits 1, do NOT manually run Phase C scripts (`diff_xppconfig.ps1`, `retarget_xpp_config.ps1`, `select_current_xpp_config.ps1`). Phase C assumes Phase B completed successfully. Running Phase C after a partial Phase B can leave VS in a corrupt state (frozen, metadata errors).
 
 ### Rule F-3: On exit code 1, report and follow up with manual-confirm
 
@@ -224,7 +226,7 @@ If VS becomes unresponsive (Responding=False) after a switch attempt, report it 
 
 ### Rule F-6: Manual Switch Confirmation (MANDATORY after any non-zero exit)
 
-**This rule is the safety net that prevents `ude-configs.json` from going stale.** It fires after ANY non-zero exit from `switch_ude.md`, and also when the user reports a manual switch without invoking the skill at all.
+**This rule is the safety net that prevents `ude-configs.json` from going stale.** It fires after ANY non-zero exit from `switch_ude.ps1`, and also when the user reports a manual switch without invoking the skill at all.
 
 **The AI orchestrator MUST follow this sequence:**
 
@@ -244,7 +246,7 @@ If VS becomes unresponsive (Responding=False) after a switch attempt, report it 
 
 3. **On confirmation → run manual-confirm** to update `lastUsed` and `activeEnv`:
    ```powershell
-   pwsh "scripts/switch_ude.md" -Name "<confirmed-name>" -ManualConfirm
+   pwsh "scripts/switch_ude.ps1" -Name "<confirmed-name>" -ManualConfirm
    ```
 
 4. **Report the update.** Confirm to the user: "Updated activeEnv to `<name>` and stamped lastUsed."
@@ -252,7 +254,7 @@ If VS becomes unresponsive (Responding=False) after a switch attempt, report it 
 5. **If no → leave config as-is.** The user didn't switch. No update needed.
 
 **Trigger conditions** — the AI MUST enter this flow when ANY of these occur:
-- `switch_ude.md` exits non-zero (exit 1, 2, or 3) — **always** follow up, even if the failure seems unrelated to the switch itself
+- `switch_ude.ps1` exits non-zero (exit 1, 2, or 3) — **always** follow up, even if the failure seems unrelated to the switch itself
 - The user says they switched UDE manually (without the skill being invoked at all)
 - The user says "I did it", "it's done", "already switched", "I selected it manually" after a failed or partial switch attempt
 - The AI offered a manual fallback option during the switch and the user took it
@@ -261,7 +263,7 @@ If VS becomes unresponsive (Responding=False) after a switch attempt, report it 
 
 ## Logging
 
-All steps append to `C:\Users\[user]\.autoxpp\logs\ude-switch-{timestamp}.log` via `Write-UdeLog` in `config_helpers.md`. Line format:
+All steps append to `C:\Users\[user]\.autoxpp\logs\ude-switch-{timestamp}.log` via `Write-UdeLog` in `config_helpers.ps1`. Line format:
 ```
 <ISO-timestamp>  [ude-switch]  <STATUS>  <step>  <detail>
 ```

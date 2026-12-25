@@ -1,9 +1,9 @@
-# scan_residuals.md - scan for stale files left by previous FO versions.
+# scan_residuals.ps1 - scan for stale files left by previous FO versions.
 #
 # Scans three locations under %LOCALAPPDATA%\Microsoft\Dynamics365:
-#   1. RuntimeSymLinks — untracked folders with broken junctions or empty
-#   2. XPPConfig — subfolders/JSONs for versions no config references
-#   3. Version directories (10.0.*) — platform installs no config references
+#   1. RuntimeSymLinks - untracked folders with broken junctions or empty
+#   2. XPPConfig - subfolders/JSONs for versions no config references
+#   3. Version directories (10.0.*) - platform installs no config references
 #
 # Source of truth: ude-configs.json (tracked fields + lastKnownVersion).
 # Default: scan and report. With -Delete: remove stale items (caller-approved).
@@ -22,7 +22,7 @@ param(
 
 $ErrorActionPreference = 'Continue'
 
-. "$PSScriptRoot\config_helpers.md"
+. "$PSScriptRoot\config_helpers.ps1"
 
 try {
     $cfg = Load-UdeConfigs
@@ -36,7 +36,7 @@ $xppDir       = Get-XppConfigDir
 $rslDir       = Get-RuntimeSymLinksDir
 
 if (-not $cfg.udeConfigs -or @($cfg.udeConfigs).Count -eq 0) {
-    Write-Host "RESIDUAL_SCAN_SKIP: ude-configs.json has no udeConfigs entries — nothing to compare against."
+    Write-Host "RESIDUAL_SCAN_SKIP: ude-configs.json has no udeConfigs entries - nothing to compare against."
     exit 0
 }
 
@@ -94,7 +94,7 @@ if (Test-Path $rslDir) {
         } elseif ($junctionCount -eq 0 -and $children.Count -gt 0) {
             $findings += [PSCustomObject]@{ Type = "RSL"; Path = $folder.FullName; Name = $folder.Name; Reason = "untracked, no junctions ($($children.Count) items)" }
         }
-        # Folders with valid junctions that aren't tracked are left alone —
+        # Folders with valid junctions that aren't tracked are left alone -
         # they may belong to a tool outside ude-configs.
     }
 }
@@ -111,7 +111,7 @@ if (Test-Path $xppDir) {
         $parts = $sub.Name -split '___'
         $folderVer = if ($parts.Count -ge 2) { $parts[-1] } else { "" }
 
-        # Skip subfolders whose version matches an active config — they may be
+        # Skip subfolders whose version matches an active config - they may be
         # in use by a config that hasn't populated xppConfigSubfolder yet.
         if ($folderVer -and $activeVersions.ContainsKey($folderVer)) { continue }
 
@@ -187,7 +187,7 @@ Write-Host "Deleting $total stale items..."
 
 $hasSqlcmd = [bool](Get-Command sqlcmd -ErrorAction SilentlyContinue)
 if (-not $hasSqlcmd) {
-    Write-Host "  NOTE: sqlcmd not on PATH — skipping XRef DB detach (delete .mdf files directly)."
+    Write-Host "  NOTE: sqlcmd not on PATH - skipping XRef DB detach (delete .mdf files directly)."
 }
 
 $deleted = 0

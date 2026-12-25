@@ -1,7 +1,7 @@
-# config_helpers.md
+# config_helpers.ps1
 # Dot-sourced helper for loading/merging/updating ude-configs.json.
 # Usage (from other scripts):
-#   . "$PSScriptRoot\config_helpers.md"
+#   . "$PSScriptRoot\config_helpers.ps1"
 #   $cfg = Load-UdeConfigs
 #   $ude = Resolve-Ude $cfg "<env-name>"
 
