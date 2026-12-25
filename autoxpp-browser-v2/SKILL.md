@@ -311,8 +311,11 @@ or syntax changes. Our wrapper (this file) is unaffected — no project changes 
 │       --persistent {target-url}                               │
 │                                                               │
 │     IF launch fails (Chrome not installed):                   │
-│       → Retry without --browser chrome (bundled Chromium):    │
-│       playwright-cli open --headed --persistent {target-url}  │
+│       → Install Chromium once, then name it. Leaving the      │
+│         option out does not help: Chrome is the default.      │
+│       npx playwright install chromium                         │
+│       playwright-cli open --browser chromium --headed         │
+│         --persistent {target-url}                             │
 │                                                               │
 │     The persistent profile accumulates cookies and saved      │
 │     credentials across sessions. No profile copying needed.   │
@@ -399,7 +402,7 @@ SSO providers trust.
    - `--browser chrome`: uses system-installed Chrome (saved passwords, SSO-trusted)
    - `--headed`: user can see and interact with the browser
    - `--persistent`: uses a real Chrome profile (survives restarts, SSO-compatible)
-   - If Chrome is not installed, fall back to: `playwright-cli open --headed --persistent` (bundled Chromium)
+   - If Chrome is not installed, install Chromium once (`npx playwright install chromium`) and use `playwright-cli open --browser chromium --headed --persistent`. Without `--browser` the tool looks for Chrome again
    - **NEVER** use `playwright-cli open` without `--headed --persistent` when human login is needed
    - **NEVER** use `playwright-cli show` as a substitute — it only makes a headless browser visible but SSO providers may still block it
 2. **BEFORE** telling the user to log in, bring the browser window to foreground:
